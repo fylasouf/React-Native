@@ -1,0 +1,30 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      CI: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npx --yes create-expo-app@latest pulse-app --template blank
+      - run: cp -r App.js src pulse-app/
+      - run: npx expo install react-native-svg react-native-safe-area-context expo-haptics @react-native-community/netinfo @react-native-async-storage/async-storage
+        working-directory: pulse-app
+      - run: node -e "const f=require('./app.json');f.expo.android={...f.expo.android,package:'com.pulse.speedtest'};require('fs').writeFileSync('app.json',JSON.stringify(f))"
+        working-directory: pulse-app
+      - run: npx expo prebuild -p android
+        working-directory: pulse-app
+      - run: ./gradlew assembleRelease
+        working-directory: pulse-app/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-apk
+          path: pulse-app/android/app/build/outputs/apk/release/*.apk
